@@ -33,7 +33,7 @@ Pairwise posteriors, consistency transformation, and tree similarities run in pa
 
 ## Design compared with established tools
 
-![PosteriorWeave ranks 7 of 26 in msa (Combined 51.5, SOTA baseline 51.4). It uses 10 ontology methods; 1 are outside the reference library (1 published in field).](docs/ontology.svg)
+![PosteriorWeave ranks 7 of 26 in msa (Combined 51.5, SOTA baseline 51.4). It uses 10 ontology methods; 1 is outside the reference library (1 published in field).](docs/ontology.svg)
 
 *Figure 2. PosteriorWeave beside the established msa tools. Top: rank and the three scores (0–100); a dark tick on each bar marks the SOTA baseline (Leading SOTA tools). Below: the ontology methods each tool uses, mapped by an LLM onto a draft ontology, and S, their method-level similarity to PosteriorWeave. Shared methods show design resemblance, not copying, quality or novelty; a method outside the reference library can still be published or textbook.*
 
