@@ -1,0 +1,853 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "PosteriorWeave",
+  "category": "msa",
+  "source": {
+    "files": [
+      "build.sh",
+      "msa.cpp",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "proteins",
+      "label": "Proteins",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA"
+    }
+  ],
+  "stages": [
+    {
+      "id": "read",
+      "title": "Read and encode proteins",
+      "detail": "Read N FASTA records; uppercase residues and encode amino acids.",
+      "methods": [],
+      "condition": null,
+      "drops": "input gap symbols and whitespace",
+      "reads": [
+        "proteins"
+      ],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            944,
+            944
+          ],
+          "snippet": "vector<Sequence> seqs = read_fasta(in_path);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            135,
+            135
+          ],
+          "snippet": "if (!isspace((unsigned char)c) && !is_gap_char(c)) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            136,
+            136
+          ],
+          "snippet": "seqs.back().residues.push_back(toupper((unsigned char)c));"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            144,
+            144
+          ],
+          "snippet": "s.encoded[i] = aa_to_idx(s.residues[i]);"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            12,
+            12
+          ],
+          "snippet": "OMP_NUM_THREADS=\"$THREADS\" exec \"$DIR/msa_align\" \"$IN_FASTA\" \"$OUT_AFA\" \"$THREADS\""
+        }
+      ]
+    },
+    {
+      "id": "posterior",
+      "title": "Estimate pairwise support",
+      "detail": "Pool two global and one local model: RMS weights 0.4/0.4/0.2; cutoff 0.01.",
+      "methods": [
+        "residue_scoring/probabilistic_scores/pairwise_posterior_probability",
+        "gap_model/gap_costs/affine_gap_penalty",
+        "gap_model/probabilistic_gaps/hmm_transition_gap_model",
+        "gap_model/gap_costs/terminal_gap_discount"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            972,
+            972
+          ],
+          "snippet": "compute_pairwise_posterior(seqs[i], seqs[j], post[i * N + j], post[j * N + i], e);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            253,
+            253
+          ],
+          "snippet": "constexpr float pf_go = -19.0f * beta;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            256,
+            256
+          ],
+          "snippet": "constexpr float pf_term_ge = 0.85f * pf_ge;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            291,
+            291
+          ],
+          "snippet": "fX_cur[j] = log_sum_exp(fM_prev[j] + open_y, fX_prev[j] + ext_y);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            369,
+            369
+          ],
+          "snippet": "const float tMI1 = logf(d1), tI1M = logf(1.0f - e1), tI1I1 = logf(e1);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            370,
+            370
+          ],
+          "snippet": "const float tMI2 = logf(d2), tI2M = logf(1.0f - e2), tI2I2 = logf(e2);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            428,
+            428
+          ],
+          "snippet": "hFX1_cur[j] = log_sum_exp(hFM_prev[j] + open1, hFX1_prev[j] + tI1I1);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            534,
+            534
+          ],
+          "snippet": "constexpr float loc_go = -22.0f * loc_beta;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            566,
+            566
+          ],
+          "snippet": "lFX_cur[j] = log_sum_exp(lFM_prev[j] + loc_go + loc_ge, lFX_prev[j] + loc_ge);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            354,
+            354
+          ],
+          "snippet": "p2_row[j - 1] += w_pf * p_pf * p_pf;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            522,
+            522
+          ],
+          "snippet": "p2_row[j - 1] += w_hmm * p_hmm * p_hmm;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            608,
+            608
+          ],
+          "snippet": "p2_row[j - 1] += w_loc * p_loc * p_loc;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            616,
+            616
+          ],
+          "snippet": "constexpr float cutoff = 0.01f;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            623,
+            623
+          ],
+          "snippet": "float p = sqrtf(p2);"
+        }
+      ]
+    },
+    {
+      "id": "accuracy",
+      "title": "Score ordered residue matches",
+      "detail": "Maximize summed support with zero gap costs; divide by the shorter length.",
+      "methods": [
+        "alignment_algorithm/probabilistic_decoding/maximum_expected_accuracy"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            630,
+            630
+          ],
+          "snippet": "eaXY = compute_pairwise_mea(Lx, Ly, postXY);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            202,
+            202
+          ],
+          "snippet": "float cand = dp[j] + row[k].p;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            203,
+            203
+          ],
+          "snippet": "if (cand > dp[j + 1]) dp[j + 1] = cand;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            215,
+            215
+          ],
+          "snippet": "return dp[Ly] / (float)min(Lx, Ly);"
+        }
+      ]
+    },
+    {
+      "id": "weights",
+      "title": "Weight sequences",
+      "detail": "Set w(i) = 1/max(1, sum of cubed pair similarities); self-similarity is 1.",
+      "methods": [],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            983,
+            983
+          ],
+          "snippet": "ea[i * N + i] = 1.0f;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            992,
+            992
+          ],
+          "snippet": "denom += e * e * e;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            994,
+            994
+          ],
+          "snippet": "weights[i] = 1.0f / max(1.0f, denom);"
+        }
+      ]
+    },
+    {
+      "id": "consistency",
+      "title": "Propagate match support",
+      "detail": "Mix direct support with weighted matrix products via other sequences; cutoff 0.01.",
+      "methods": [
+        "residue_scoring/consistency_scores/consistency_transformation"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            644,
+            644
+          ],
+          "snippet": "constexpr float bridge_pow = 0.75f;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            645,
+            645
+          ],
+          "snippet": "constexpr float self_scale = 1.5f;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            646,
+            646
+          ],
+          "snippet": "constexpr float cons_cutoff = 0.01f;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            676,
+            676
+          ],
+          "snippet": "float w_xy = self_scale * (weights[x] + weights[y]) * powf(e_xy, bridge_pow);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            685,
+            685
+          ],
+          "snippet": "float bw = powf(sqrtf(e_xz * e_zy), bridge_pow);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            707,
+            707
+          ],
+          "snippet": "accum[czy.j] += pxz * czy.p;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            714,
+            714
+          ],
+          "snippet": "float p = min(1.0f, accum[j] * inv_total_w);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            716,
+            716
+          ],
+          "snippet": "if (p >= cons_cutoff) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            999,
+            999
+          ],
+          "snippet": "post = consistency_transform(N, seqs, post, weights, ea);"
+        }
+      ]
+    },
+    {
+      "id": "similarity",
+      "title": "Recompute pair similarities",
+      "detail": "Maximize transformed support over ordered pairs; divide by the shorter length.",
+      "methods": [
+        "pairwise_distance/alignment_based/pairwise_alignment_score"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1015,
+            1015
+          ],
+          "snippet": "float e = compute_pairwise_mea((int)seqs[i].encoded.size(), (int)seqs[j].encoded.size(), post[i * N + j]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1016,
+            1016
+          ],
+          "snippet": "tree_ea[i * N + j] = tree_ea[j * N + i] = e;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            215,
+            215
+          ],
+          "snippet": "return dp[Ly] / (float)min(Lx, Ly);"
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "title": "Build the guide tree",
+      "detail": "Join the most similar clusters; scale mean child similarities by the join score.",
+      "methods": [
+        "guide_tree/agglomerative_clustering/expected_accuracy_linkage"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1045,
+            1045
+          ],
+          "snippet": "if (cea[i][j] > best_e) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1052,
+            1052
+          ],
+          "snippet": "merge_order.push_back({best_a, best_b});"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1064,
+            1064
+          ],
+          "snippet": "float new_e = best_e * 0.5f * (cea[best_a][k] + cea[best_b][k]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1065,
+            1065
+          ],
+          "snippet": "cea[best_a][k] = new_e;"
+        }
+      ]
+    },
+    {
+      "id": "progressive",
+      "title": "Merge profiles along the tree",
+      "detail": "Merge singleton profiles in tree order using weighted support and zero gap costs.",
+      "methods": [
+        "assembly_strategy/guide_tree_guided/progressive_profile_merging"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1072,
+            1072
+          ],
+          "snippet": "clusters[i] = make_single_profile(i, (int)seqs[i].encoded.size());"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1075,
+            1075
+          ],
+          "snippet": "clusters[step.a] = align_profiles(clusters[step.a], clusters[step.b], N, seqs, post, weights);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            810,
+            810
+          ],
+          "snippet": "float wxy = wx * weights[y];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            814,
+            814
+          ],
+          "snippet": "if (cb >= 0) s_row[cb] += wxy * cell.p;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            859,
+            859
+          ],
+          "snippet": "float v_up = dp[(i - 1) * stride + j];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            862,
+            862
+          ],
+          "snippet": "float v_diag = dp[(i - 1) * stride + (j - 1)] + m_score;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            870,
+            870
+          ],
+          "snippet": "if (m_score > 0.0f && v_diag > best) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            923,
+            923
+          ],
+          "snippet": "for (size_t s = 0; s < nA; ++s) C.pos_map[s][c] = A.pos_map[s][ca];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            926,
+            926
+          ],
+          "snippet": "for (size_t s = 0; s < nB; ++s) C.pos_map[nA + s][c] = B.pos_map[s][cb];"
+        }
+      ]
+    },
+    {
+      "id": "tree_refine",
+      "title": "Realign tree partitions",
+      "detail": "Split at saved tree subsets; keep only score gains greater than 1e-6.",
+      "methods": [
+        "iterative_refinement/sequence_set_realignment/bipartition_realignment"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1145,
+            1145
+          ],
+          "snippet": "for (int pass = 0; pass < 2; ++pass) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1146,
+            1146
+          ],
+          "snippet": "for (const auto& sub : tree_subsets) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1149,
+            1149
+          ],
+          "snippet": "try_partition(in_A);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1121,
+            1121
+          ],
+          "snippet": "groupA.pos_map[s].push_back(final_msa.pos_map[rowsA[s]][c]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1127,
+            1127
+          ],
+          "snippet": "groupB.pos_map[s].push_back(final_msa.pos_map[rowsB[s]][c]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1136,
+            1136
+          ],
+          "snippet": "Profile cand = align_profiles(groupA, groupB, N, seqs, post, weights, &orig_aligned_cols, &improved);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            886,
+            886
+          ],
+          "snippet": "if (new_cross <= old_cross + 1e-6f) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1138,
+            1138
+          ],
+          "snippet": "final_msa = move(cand);"
+        }
+      ]
+    },
+    {
+      "id": "random_refine",
+      "title": "Realign random partitions",
+      "detail": "Try 100 random bipartitions, seed 42; keep only score gains greater than 1e-6.",
+      "methods": [
+        "iterative_refinement/sequence_set_realignment/bipartition_realignment"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1154,
+            1154
+          ],
+          "snippet": "mt19937 rng(42);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1155,
+            1155
+          ],
+          "snippet": "int num_random_ir = 100;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1160,
+            1160
+          ],
+          "snippet": "if (rng() & 1) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1166,
+            1166
+          ],
+          "snippet": "in_A[iter % N] = !in_A[iter % N];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1168,
+            1168
+          ],
+          "snippet": "try_partition(in_A);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            886,
+            886
+          ],
+          "snippet": "if (new_cross <= old_cross + 1e-6f) {"
+        }
+      ]
+    },
+    {
+      "id": "single_refine",
+      "title": "Realign each sequence",
+      "detail": "Try each sequence against the rest; keep only score gains greater than 1e-6.",
+      "methods": [
+        "iterative_refinement/sequence_set_realignment/bipartition_realignment"
+      ],
+      "condition": "If N > 1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1172,
+            1172
+          ],
+          "snippet": "for (int i = 0; i < N; ++i) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1174,
+            1174
+          ],
+          "snippet": "in_A[i] = true;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1175,
+            1175
+          ],
+          "snippet": "try_partition(in_A);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            886,
+            886
+          ],
+          "snippet": "if (new_cross <= old_cross + 1e-6f) {"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Write the alignment",
+      "detail": "Write FASTA in input order with hyphen gaps; handle zero or one record directly.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            947,
+            947
+          ],
+          "snippet": "ofstream out(out_path);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            952,
+            952
+          ],
+          "snippet": "out << seqs[0].header << \"\\n\" << seqs[0].residues << \"\\n\";"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1184,
+            1184
+          ],
+          "snippet": "ofstream out(out_path);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1191,
+            1191
+          ],
+          "snippet": "out << seqs[i].header << \"\\n\";"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1192,
+            1192
+          ],
+          "snippet": "string row_str(final_msa.length, '-');"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1197,
+            1197
+          ],
+          "snippet": "row_str[c] = seqs[i].residues[pos];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            1200,
+            1200
+          ],
+          "snippet": "out << row_str << \"\\n\";"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "read"
+    ],
+    [
+      "posterior"
+    ],
+    [
+      "accuracy"
+    ],
+    [
+      "weights"
+    ],
+    [
+      "consistency"
+    ],
+    [
+      "similarity"
+    ],
+    [
+      "tree"
+    ],
+    [
+      "progressive"
+    ],
+    [
+      "tree_refine"
+    ],
+    [
+      "random_refine"
+    ],
+    [
+      "single_refine"
+    ],
+    [
+      "write"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 4,
+      "last_row": 4,
+      "label": "2 passes"
+    },
+    {
+      "first_row": 8,
+      "last_row": 8,
+      "label": "2 passes"
+    }
+  ],
+  "bypass": [
+    {
+      "from": "read",
+      "to": "write",
+      "label": "N < 2"
+    }
+  ]
+}
