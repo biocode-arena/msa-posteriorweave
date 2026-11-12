@@ -85,7 +85,7 @@
     {
       "id": "posterior",
       "title": "Estimate pairwise support",
-      "detail": "Pool two global and one local model: RMS weights 0.4/0.4/0.2; cutoff 0.01.",
+      "detail": "Pool two global and one local model: root mean square weights 0.4/0.4/0.2; cutoff 0.01.",
       "methods": [
         "residue_scoring/probabilistic_scores/pairwise_posterior_probability",
         "gap_model/gap_costs/affine_gap_penalty",

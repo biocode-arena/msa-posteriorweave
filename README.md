@@ -22,14 +22,12 @@ Rank 7 of 26 in the msa Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How PosteriorWeave works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-It computes posterior match probabilities for every sequence pair as the weighted root-mean-square of three models: a global Gonnet 250 partition function (beta 0.20, gap open -19, gap extend -1, weight 0.40), a five-state double-affine pair-HMM over BLOSUM62 (lambda 0.3176, weight 0.40), and a Smith-Waterman local partition function over Gonnet 250 (beta 0.25, gap open -22, gap extend -1, weight 0.20).
-Terminal gap extension is 0.85 of the internal value, and a double-terminal overhang state with penalty -2.5 lets a core region align while both ends stay unaligned.
-Posteriors below 0.01 are dropped.
-Each sequence gets the weight 1 divided by the sum of cubed pairwise expected accuracies, and two rounds of consistency transformation weight each intermediate sequence by its sequence weight and the bridge expected accuracy raised to the power 0.75.
-The guide tree comes from the consistency-transformed expected accuracies by agglomerative merging, where a merged distance is the best pair value times the mean of the two linked values.
-Profiles are aligned along that tree by maximum-expected-accuracy dynamic programming with zero gap penalties.
-Refinement then accepts a repartitioned alignment only if the cross-group score rises: two passes over all tree bipartitions, 100 random bipartitions (seed 42), and one leave-one-out pass per sequence.
-Pairwise posteriors, consistency transformation, and tree similarities run in parallel through OpenMP; the code has no size-dependent path except that profile scoring runs in parallel once the two profiles hold at least 64 sequence pairs.
+- Combine global and local Gonnet 250 partition-function and BLOSUM62 pair-HMM posteriors by weighted root-mean-square
+- Drop posteriors below 0.01
+- Apply two consistency rounds weighted by sequence weights and bridge expected accuracy raised to 0.75
+- Align profiles on an agglomerative tree by maximum-expected-accuracy dynamic programming with zero gap penalties
+- Accept only cross-group score gains during two tree-split passes, 100 random splits (seed 42) and a leave-one-out pass
+- Parallelize pair posteriors, consistency transformation and tree similarities with OpenMP
 
 ## Design compared with established tools
 
